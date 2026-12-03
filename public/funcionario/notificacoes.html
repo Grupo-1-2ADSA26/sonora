@@ -268,6 +268,24 @@
         const idUsuario = sessionStorage.getItem("ID_USUARIO");
         const idCargo = Number(sessionStorage.getItem("ID_CARGO"));
 
+        async function registrarLog(tipo, mensagem, status) {
+            try {
+                await fetch("/suporte/registrar", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        tipo: tipo,
+                        mensagem: mensagem,
+                        status: status
+                    })
+                });
+            } catch (erro) {
+                console.error("Erro ao registrar log:", erro);
+            }
+        }
+
         window.addEventListener("DOMContentLoaded", function() {
             if (!idUsuario) {
                 mostrarMensagem(
@@ -310,8 +328,22 @@
         }
 
         async function carregarConfiguracoes() {
+            const inicioRequisicao = performance.now();
+
             try {
                 const resposta = await fetch(`/notificacao/${idUsuario}`);
+
+                const tempoResposta =
+                    performance.now() - inicioRequisicao;
+
+                if (tempoResposta > 3000) {
+                    await registrarLog(
+                        "Atraso",
+                        `Usuário ${idUsuario} consultou suas configurações de notificações, mas a resposta demorou ${Math.round(tempoResposta)}ms.`,
+                        "Atenção"
+                    );
+                }
+
                 if (!resposta.ok) {
                     throw new Error("Erro ao buscar configurações.");
                 }
@@ -342,8 +374,21 @@
                 document.getElementById("analise-concluida").checked =
                     Boolean(configuracoes.analise_concluida);
 
+                await registrarLog(
+                    "Sistema",
+                    `Usuário ${idUsuario} consultou suas configurações de notificações com sucesso.`,
+                    "Informação"
+                );
+
             } catch (erro) {
                 console.error(erro);
+
+                await registrarLog(
+                    "Falha",
+                    `Usuário ${idUsuario} não conseguiu consultar suas configurações de notificações.`,
+                    "Crítico"
+                );
+
                 mostrarMensagem(
                     "Não foi possível carregar as configurações.",
                     "erro"
@@ -384,6 +429,8 @@
             };
 
 
+            const inicioRequisicao = performance.now();
+
             try {
 
                 const resposta = await fetch(`/notificacao/${idUsuario}`, {
@@ -394,9 +441,26 @@
                     body: JSON.stringify(configuracoes)
                 });
 
+                const tempoResposta =
+                    performance.now() - inicioRequisicao;
+
+                if (tempoResposta > 3000) {
+                    await registrarLog(
+                        "Atraso",
+                        `Usuário ${idUsuario} salvou suas configurações de notificações, mas a resposta demorou ${Math.round(tempoResposta)}ms.`,
+                        "Atenção"
+                    );
+                }
+
                 if (!resposta.ok) {
                     throw new Error("Erro ao salvar configurações.");
                 }
+
+                await registrarLog(
+                    "Sistema",
+                    `Usuário ${idUsuario} atualizou suas configurações de notificações com sucesso.`,
+                    "Informação"
+                );
 
                 mostrarMensagem(
                     "Configurações salvas com sucesso.",
@@ -405,6 +469,13 @@
 
             } catch (erro) {
                 console.error(erro);
+
+                await registrarLog(
+                    "Falha",
+                    `Usuário ${idUsuario} tentou atualizar suas configurações de notificações, mas a operação falhou.`,
+                    "Crítico"
+                );
+
                 mostrarMensagem(
                     "Não foi possível salvar as configurações.",
                     "erro"

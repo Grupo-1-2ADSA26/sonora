@@ -234,6 +234,24 @@
         let idArtistaAtual = null;
         let idEmpresaAtual = null;
 
+        async function registrarLog(tipo, mensagem, status) {
+            try {
+                await fetch("/suporte/registrar", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        tipo: tipo,
+                        mensagem: mensagem,
+                        status: status
+                    })
+                });
+            } catch (erro) {
+                console.error("Erro ao registrar log:", erro);
+            }
+        }
+
         document.addEventListener("DOMContentLoaded", function () {
             const params = new URLSearchParams(window.location.search);
 
@@ -271,8 +289,21 @@
                 montarGraficoLinha(dados.graficoLinha);
 
                 preencherInterpretacao(dados.cabecalho || {}, dados.kpis || {});
+
+                await registrarLog(
+                    "Sistema",
+                    `Usuário ${sessionStorage.getItem("ID_USUARIO")} consultou a análise do artista ${idArtista} com sucesso.`,
+                    "Informação"
+                );
             } catch (erro) {
                 console.error("Erro na análise:", erro);
+
+                await registrarLog(
+                    "Falha",
+                    `Usuário ${sessionStorage.getItem("ID_USUARIO")} não conseguiu consultar a análise do artista ${idArtista}.`,
+                    "Crítico"
+                );
+
                 mostrarErro("Não foi possível carregar a análise. Tente novamente.");
             }
         }
@@ -334,9 +365,6 @@
                     );
                 }
 
-                alert("Análise concluída! A empresa já pode ver o resultado.");
-                window.location.href = "aprovados.html";
-
                 const respostaNotificacao = await fetch("/notificacao/enviar", {
                     method: "POST",
                     headers: {
@@ -358,8 +386,24 @@
                     console.error("Falha ao enviar notificação de análise concluída.");
                 }
 
+                await registrarLog(
+                    "Sistema",
+                    `Usuário ${sessionStorage.getItem("ID_USUARIO")} concluiu a análise do artista ${idArtistaAtual} com sucesso.`,
+                    "Informação"
+                );
+
+                alert("Análise concluída! A empresa já pode ver o resultado.");
+                window.location.href = "aprovados.html";
+
             } catch (erro) {
                 console.error("Erro ao aprovar artista:", erro);
+
+                await registrarLog(
+                    "Falha",
+                    `Usuário ${sessionStorage.getItem("ID_USUARIO")} tentou concluir a análise do artista ${idArtistaAtual}, mas a operação falhou.`,
+                    "Crítico"
+                );
+
                 alert(erro.message || "Não foi possível aprovar o artista.");
 
                 if (botao) {

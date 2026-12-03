@@ -130,7 +130,7 @@
     <!-- TOAST -->
     <div id="toast"></div>
 
-    <script>
+        <script>
         let eventos = [];
 
         const idEmpresa = sessionStorage.getItem("ID_EMPRESA");
@@ -179,9 +179,7 @@
                     if (tempoResposta > 3000) {
                         registrarLog(
                             "Atraso",
-                            "Consulta de eventos demorou " +
-                            Math.round(tempoResposta) +
-                            "ms para responder.",
+                            `Usuário ${sessionStorage.getItem("ID_USUARIO")} consultou os eventos da empresa ${idEmpresa}, mas a resposta demorou ${Math.round(tempoResposta)}ms.`,
                             "Atenção"
                         );
                     }
@@ -189,7 +187,7 @@
                     if (!resposta.ok) {
                         registrarLog(
                             "Falha",
-                            "Não foi possível carregar os eventos da empresa.",
+                            `Usuário ${sessionStorage.getItem("ID_USUARIO")} não conseguiu consultar os eventos da empresa ${idEmpresa}.`,
                             "Crítico"
                         );
 
@@ -201,7 +199,7 @@
                 .then(dados => {
                     registrarLog(
                         "Sistema",
-                        "Eventos carregados com sucesso para o funcionário.",
+                        `Usuário ${sessionStorage.getItem("ID_USUARIO")} consultou os eventos da empresa ${idEmpresa} com sucesso. ${dados.length} evento(s) encontrado(s).`,
                         "Informação"
                     );
 
@@ -214,7 +212,7 @@
                     if (erro.message !== "Erro ao buscar eventos") {
                         registrarLog(
                             "Integração",
-                            "Falha na comunicação ao carregar os eventos.",
+                            `Usuário ${sessionStorage.getItem("ID_USUARIO")} não conseguiu consultar os eventos da empresa ${idEmpresa} por falha na comunicação com o servidor.`,
                             "Crítico"
                         );
                     }
@@ -297,6 +295,12 @@
 
             if (!evento) return;
 
+            registrarLog(
+                "Sistema",
+                `Usuário ${sessionStorage.getItem("ID_USUARIO")} abriu os detalhes do evento ${idEvento} da empresa ${idEmpresa}.`,
+                "Informação"
+            );
+
             document.getElementById("detalhes-nome").innerText =
                 evento.nome;
 
@@ -358,9 +362,7 @@
                     if (tempoResposta > 3000) {
                         registrarLog(
                             "Atraso",
-                            "Consulta de artistas do evento demorou " +
-                            Math.round(tempoResposta) +
-                            "ms para responder.",
+                            `Usuário ${sessionStorage.getItem("ID_USUARIO")} consultou os artistas do evento ${idEvento}, mas a resposta demorou ${Math.round(tempoResposta)}ms.`,
                             "Atenção"
                         );
                     }
@@ -368,7 +370,7 @@
                     if (!resposta.ok) {
                         registrarLog(
                             "Falha",
-                            "Não foi possível carregar os artistas do evento.",
+                            `Usuário ${sessionStorage.getItem("ID_USUARIO")} não conseguiu consultar os artistas do evento ${idEvento}.`,
                             "Crítico"
                         );
 
@@ -380,7 +382,7 @@
                 .then(artistas => {
                     registrarLog(
                         "Sistema",
-                        "Artistas do evento carregados com sucesso.",
+                        `Usuário ${sessionStorage.getItem("ID_USUARIO")} consultou os artistas do evento ${idEvento} com sucesso. ${artistas.length} artista(s) encontrado(s).`,
                         "Informação"
                     );
 
@@ -419,7 +421,7 @@
                     if (erro.message !== "Erro ao buscar artistas do evento") {
                         registrarLog(
                             "Integração",
-                            "Falha na comunicação ao carregar os artistas do evento.",
+                            `Usuário ${sessionStorage.getItem("ID_USUARIO")} não conseguiu consultar os artistas do evento ${idEvento} por falha na comunicação com o servidor.`,
                             "Crítico"
                         );
                     }

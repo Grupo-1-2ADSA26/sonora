@@ -52,26 +52,65 @@
         <div class="perfil-container">
             <section class="cartao-perfil">
 
-                <form class="formulario-perfil">
+                <form class="formulario-perfil" id="formulario-perfil">
 
                     <div class="grupo-campo">
-                        <label for="input-nome"><i class="fa-solid fa-address-card"></i> Nome</label>
-                        <input type="text" id="input-nome" value="Paulo Henrique da Silva" placeholder="Seu nome">
+                        <label for="input-nome">
+                            <i class="fa-solid fa-address-card"></i> Nome
+                        </label>
+
+                        <input
+                            type="text"
+                            id="input-nome"
+                            placeholder="Seu nome"
+                            required
+                            maxlength="100">
                     </div>
 
                     <div class="grupo-campo">
-                        <label for="input-senha"><i class="fa-solid fa-lock"></i> Senha</label>
+                        <label for="input-email">
+                            <i class="fa-solid fa-envelope"></i> E-mail
+                        </label>
+
+                        <input
+                            type="email"
+                            id="input-email"
+                            placeholder="Seu e-mail"
+                            required
+                            maxlength="100">
+                    </div>
+
+                    <div class="grupo-campo">
+                        <label for="input-senha">
+                            <i class="fa-solid fa-lock"></i> Nova senha
+                        </label>
+
                         <div class="caixa-senha">
-                            <input type="password" id="input-senha" placeholder="Sua senha" required>
-                            <i class="fa-solid fa-eye" id="toggle-senha" title="Mostrar/Ocultar Senha"></i>
+                            <input
+                                type="password"
+                                id="input-senha"
+                                placeholder="Deixe vazio para manter a senha atual"
+                                maxlength="255">
+
+                            <i
+                                class="fa-solid fa-eye"
+                                id="toggle-senha"
+                                title="Mostrar/Ocultar Senha"></i>
                         </div>
                     </div>
 
                     <div class="acoes-formulario">
-                        <button type="submit" class="botao-principal">
+                        <button
+                            type="submit"
+                            class="botao-principal"
+                            id="botao-salvar">
                             <i class="fa-solid fa-floppy-disk"></i> Salvar
                         </button>
-                        <button type="button" class="botao-perigo">
+
+                        <button
+                            type="button"
+                            class="botao-perigo"
+                            id="botao-excluir">
                             <i class="fa-solid fa-trash-can"></i> Excluir
                         </button>
                     </div>
@@ -84,15 +123,309 @@
     </main>
 
     <script>
-        const inputSenha = document.getElementById('input-senha');
-        const toggleSenha = document.getElementById('toggle-senha');
+        const idUsuario = sessionStorage.getItem("ID_USUARIO");
 
-        toggleSenha.addEventListener('click', () => {
-            const isPassword = inputSenha.type === 'password';
-            inputSenha.type = isPassword ? 'text' : 'password';
-            toggleSenha.classList.toggle('fa-eye', !isPassword);
-            toggleSenha.classList.toggle('fa-eye-slash', isPassword);
-        });
+        const formulario =
+            document.getElementById("formulario-perfil");
+
+        const inputNome =
+            document.getElementById("input-nome");
+
+        const inputEmail =
+            document.getElementById("input-email");
+
+        const inputSenha =
+            document.getElementById("input-senha");
+
+        const toggleSenha =
+            document.getElementById("toggle-senha");
+
+        const botaoSalvar =
+            document.getElementById("botao-salvar");
+
+        const botaoExcluir =
+            document.getElementById("botao-excluir");
+
+        async function registrarLog(tipo, mensagem, status) {
+            try {
+                await fetch("/suporte/registrar", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        tipo: tipo,
+                        mensagem: mensagem,
+                        status: status
+                    })
+                });
+            } catch (erro) {
+                console.error("Erro ao registrar log:", erro);
+            }
+        }
+
+        async function carregarPerfil() {
+            if (!idUsuario) {
+                alert("Usuário não identificado.");
+                return;
+            }
+
+            const inicioRequisicao = performance.now();
+
+            try {
+                const resposta = await fetch(
+                    `/suporte/perfil/${idUsuario}`
+                );
+
+                const tempoResposta =
+                    performance.now() - inicioRequisicao;
+
+                if (tempoResposta > 3000) {
+                    await registrarLog(
+                        "Atraso",
+                        `Usuário ${idUsuario} consultou seu perfil, mas a resposta demorou ${Math.round(tempoResposta)}ms.`,
+                        "Atenção"
+                    );
+                }
+
+                if (!resposta.ok) {
+                    throw new Error(
+                        "Não foi possível carregar o perfil."
+                    );
+                }
+
+                const usuario = await resposta.json();
+
+                inputNome.value = usuario.nome;
+                inputEmail.value = usuario.email;
+
+                await registrarLog(
+                    "Sistema",
+                    `Usuário ${idUsuario} consultou seu perfil com sucesso.`,
+                    "Informação"
+                );
+
+            } catch (erro) {
+                console.error(erro);
+
+                await registrarLog(
+                    "Falha",
+                    `Usuário ${idUsuario} não conseguiu consultar seu perfil.`,
+                    "Crítico"
+                );
+
+                alert(
+                    "Não foi possível carregar os dados do perfil."
+                );
+            }
+        }
+
+        async function atualizarPerfil(evento) {
+            evento.preventDefault();
+
+            const nome = inputNome.value.trim();
+            const email = inputEmail.value.trim();
+            const senha = inputSenha.value.trim();
+
+            if (!nome || !email) {
+                alert(
+                    "Nome e e-mail são obrigatórios."
+                );
+                return;
+            }
+
+            botaoSalvar.disabled = true;
+
+            const inicioRequisicao = performance.now();
+
+            try {
+                const dados = {
+                    nome: nome,
+                    email: email
+                };
+
+                if (senha) {
+                    dados.senha = senha;
+                }
+
+                const resposta = await fetch(
+                    `/suporte/perfil/${idUsuario}`,
+                    {
+                        method: "PUT",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify(dados)
+                    }
+                );
+
+                const tempoResposta =
+                    performance.now() - inicioRequisicao;
+
+                if (tempoResposta > 3000) {
+                    await registrarLog(
+                        "Atraso",
+                        `Usuário ${idUsuario} atualizou seu perfil, mas a resposta demorou ${Math.round(tempoResposta)}ms.`,
+                        "Atenção"
+                    );
+                }
+
+                if (!resposta.ok) {
+                    throw new Error(
+                        "Não foi possível atualizar o perfil."
+                    );
+                }
+
+                sessionStorage.setItem(
+                    "NOME_USUARIO",
+                    nome
+                );
+
+                sessionStorage.setItem(
+                    "EMAIL_USUARIO",
+                    email
+                );
+
+                inputSenha.value = "";
+
+                await registrarLog(
+                    "Sistema",
+                    `Usuário ${idUsuario} atualizou seu perfil com sucesso.`,
+                    "Informação"
+                );
+
+                alert(
+                    "Perfil atualizado com sucesso."
+                );
+
+            } catch (erro) {
+                console.error(erro);
+
+                await registrarLog(
+                    "Falha",
+                    `Usuário ${idUsuario} tentou atualizar seu perfil, mas a operação falhou.`,
+                    "Crítico"
+                );
+
+                alert(
+                    "Não foi possível atualizar o perfil."
+                );
+
+            } finally {
+                botaoSalvar.disabled = false;
+            }
+        }
+
+        async function excluirPerfil() {
+            const confirmar = confirm(
+                "Tem certeza que deseja excluir seu perfil? Essa ação não poderá ser desfeita."
+            );
+
+            if (!confirmar) {
+                return;
+            }
+
+            botaoExcluir.disabled = true;
+
+            const inicioRequisicao = performance.now();
+
+            try {
+                const resposta = await fetch(
+                    `/suporte/perfil/${idUsuario}`,
+                    {
+                        method: "DELETE"
+                    }
+                );
+
+                const tempoResposta =
+                    performance.now() - inicioRequisicao;
+
+                if (tempoResposta > 3000) {
+                    await registrarLog(
+                        "Atraso",
+                        `Usuário ${idUsuario} solicitou a exclusão do perfil, mas a resposta demorou ${Math.round(tempoResposta)}ms.`,
+                        "Atenção"
+                    );
+                }
+
+                if (!resposta.ok) {
+                    const erro = await resposta.json();
+
+                    throw new Error(
+                        erro.mensagem ||
+                        "Não foi possível excluir o perfil."
+                    );
+                }
+
+                await registrarLog(
+                    "Sistema",
+                    `Usuário ${idUsuario} excluiu seu perfil com sucesso.`,
+                    "Informação"
+                );
+
+                sessionStorage.clear();
+
+                alert(
+                    "Perfil excluído com sucesso."
+                );
+
+                window.location.href =
+                    "../index.html";
+
+            } catch (erro) {
+                console.error(erro);
+
+                await registrarLog(
+                    "Falha",
+                    `Usuário ${idUsuario} tentou excluir seu perfil, mas a operação falhou.`,
+                    "Crítico"
+                );
+
+                alert(
+                    erro.message ||
+                    "Não foi possível excluir o perfil."
+                );
+
+            } finally {
+                botaoExcluir.disabled = false;
+            }
+        }
+
+        toggleSenha.addEventListener(
+            "click",
+            function() {
+                const isPassword =
+                    inputSenha.type === "password";
+
+                inputSenha.type =
+                    isPassword ? "text" : "password";
+
+                toggleSenha.classList.toggle(
+                    "fa-eye",
+                    !isPassword
+                );
+
+                toggleSenha.classList.toggle(
+                    "fa-eye-slash",
+                    isPassword
+                );
+            }
+        );
+
+        formulario.addEventListener(
+            "submit",
+            atualizarPerfil
+        );
+
+        botaoExcluir.addEventListener(
+            "click",
+            excluirPerfil
+        );
+
+        window.addEventListener(
+            "DOMContentLoaded",
+            carregarPerfil
+        );
     </script>
 
 </body>

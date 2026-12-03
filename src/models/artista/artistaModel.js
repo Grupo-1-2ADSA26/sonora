@@ -20,6 +20,8 @@ function buscarPorId(idArtista) {
     return database.executar(instrucaoSql, [idArtista]);
 }
 
+// Popularidade: streams do artista atual ÷ streams do artista líder × 100
+
 function buscarDadosArtista(idArtista) {
     var instrucaoSql = `
         SELECT

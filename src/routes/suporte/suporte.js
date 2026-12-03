@@ -15,4 +15,8 @@ router.get("/ocorrencias-tipo", (req, res) => suporteController.buscarOcorrencia
 router.get("/criticos", (req, res) => suporteController.buscarLogsCriticos(req, res));
 router.get("/recentes", (req, res) => suporteController.buscarLogsRecentes(req, res));
 
+router.get("/perfil/:idUsuario", (req, res) => suporteController.buscarPerfil(req, res));
+router.put("/perfil/:idUsuario", (req, res) => suporteController.atualizarPerfil(req, res));
+router.delete("/perfil/:idUsuario", (req, res) => suporteController.deletarPerfil(req, res));
+
 module.exports = router;

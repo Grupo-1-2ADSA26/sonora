@@ -190,6 +190,67 @@ function buscarLogsRecentes(dataInicio, dataFim) {
     ]);
 }
 
+function buscarPerfil(idUsuario) {
+    var instrucaoSql = `
+        SELECT
+            id_usuario,
+            nome,
+            email,
+            id_cargo
+        FROM usuario
+        WHERE id_usuario = ?;
+    `;
+
+    return database.executar(instrucaoSql, [
+        idUsuario
+    ]);
+}
+
+function atualizarPerfil(idUsuario, nome, email, senha) {
+    var instrucaoSql;
+
+    if (senha) {
+        instrucaoSql = `
+            UPDATE usuario
+            SET nome = ?,
+                email = ?,
+                senha = ?
+            WHERE id_usuario = ?;
+        `;
+
+        return database.executar(instrucaoSql, [
+            nome,
+            email,
+            senha,
+            idUsuario
+        ]);
+    }
+
+    instrucaoSql = `
+        UPDATE usuario
+        SET nome = ?,
+            email = ?
+        WHERE id_usuario = ?;
+    `;
+
+    return database.executar(instrucaoSql, [
+        nome,
+        email,
+        idUsuario
+    ]);
+}
+
+function deletarPerfil(idUsuario) {
+    var instrucaoSql = `
+        DELETE FROM usuario
+        WHERE id_usuario = ?;
+    `;
+
+    return database.executar(instrucaoSql, [
+        idUsuario
+    ]);
+}
+
 module.exports = {
     registrarLog,
     listarLogs,
@@ -202,5 +263,8 @@ module.exports = {
     buscarOcorrenciasPorDia,
     buscarOcorrenciasPorTipo,
     buscarLogsCriticos,
-    buscarLogsRecentes
+    buscarLogsRecentes,
+    buscarPerfil,
+    atualizarPerfil,
+    deletarPerfil
 };

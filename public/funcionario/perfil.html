@@ -86,6 +86,24 @@
         const inputSenha = document.getElementById('input-senha');
         const toggleSenha = document.getElementById('toggle-senha');
 
+        async function registrarLog(tipo, mensagem, status) {
+            try {
+                await fetch("/suporte/registrar", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        tipo: tipo,
+                        mensagem: mensagem,
+                        status: status
+                    })
+                });
+            } catch (erro) {
+                console.error("Erro ao registrar log:", erro);
+            }
+        }
+
 
         toggleSenha.addEventListener('click', () => {
             const isPassword = inputSenha.type === 'password';
@@ -98,33 +116,66 @@
             carregarPerfil();
         };
 
-        function carregarPerfil() {
+        async function carregarPerfil() {
             const idUsuario = sessionStorage.ID_USUARIO || 2;
+            const inicioRequisicao = performance.now();
 
-            fetch(`/funcionario/perfil/${idUsuario}`)
-                .then(function (resposta) {
-                    if (resposta.ok) {
-                        resposta.json().then(function (usuario) {
-                            console.log("Perfil carregado:", usuario);
+            try {
+                const resposta = await fetch(`/funcionario/perfil/${idUsuario}`);
 
-                            inputNome.value = usuario.nome;
+                const tempoResposta =
+                    performance.now() - inicioRequisicao;
 
-                            sessionStorage.EMAIL_USUARIO = usuario.email;
-                            sessionStorage.ID_CARGO = usuario.id_cargo;
+                if (tempoResposta > 3000) {
+                    await registrarLog(
+                        "Atraso",
+                        `Usuário ${idUsuario} consultou seu perfil, mas a resposta demorou ${Math.round(tempoResposta)}ms.`,
+                        "Atenção"
+                    );
+                }
 
-                            inputSenha.value = "";
-                            inputSenha.placeholder = "Digite sua senha para manter como a atual";
-                        });
-                    } else {
-                        console.error("Erro ao carregar os dados do perfil.");
-                    }
-                })
-                .catch(function (erro) {
-                    console.error("Erro de conexão com o servidor:", erro);
-                });
+                if (!resposta.ok) {
+                    throw new Error("Erro ao carregar os dados do perfil.");
+                }
+
+                const usuario = await resposta.json();
+
+                console.log("Perfil carregado:", usuario);
+
+                inputNome.value = usuario.nome;
+
+                sessionStorage.EMAIL_USUARIO = usuario.email;
+                sessionStorage.ID_CARGO = usuario.id_cargo;
+
+                inputSenha.value = "";
+                inputSenha.placeholder = "Digite sua senha para manter como a atual";
+
+                await registrarLog(
+                    "Sistema",
+                    `Usuário ${idUsuario} consultou seu perfil com sucesso.`,
+                    "Informação"
+                );
+
+            } catch (erro) {
+                console.error(erro);
+
+                await registrarLog(
+                    "Falha",
+                    `Usuário ${idUsuario} não conseguiu consultar seu perfil.`,
+                    "Crítico"
+                );
+
+                if (erro.message !== "Erro ao carregar os dados do perfil.") {
+                    await registrarLog(
+                        "Integração",
+                        `Usuário ${idUsuario} não conseguiu consultar seu perfil por falha na comunicação com o servidor.`,
+                        "Crítico"
+                    );
+                }
+            }
         }
 
-        function atualizarPerfil(event) {
+        async function atualizarPerfil(event) {
             event.preventDefault(); // Evita o reload padrão do formulário
             const idUsuario = sessionStorage.ID_USUARIO || 2;
 
@@ -133,49 +184,125 @@
             const emailVar = sessionStorage.EMAIL_USUARIO;
             const idCargoVar = sessionStorage.ID_CARGO;
 
-            fetch(`/funcionario/atualizar/${idUsuario}`, {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    nome: nomeVar,
-                    email: emailVar,
-                    senha: senhaVar,
-                    idCargo: idCargoVar
-                })
-            }).then(function (resposta) {
-                if (resposta.ok) {
-                    alert("Perfil atualizado com sucesso!");
-                    window.location.reload();
-                } else {
-                    alert("Houve um erro ao tentar atualizar o perfil!");
+            const inicioRequisicao = performance.now();
+
+            try {
+                const resposta = await fetch(`/funcionario/atualizar/${idUsuario}`, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        nome: nomeVar,
+                        email: emailVar,
+                        senha: senhaVar,
+                        idCargo: idCargoVar
+                    })
+                });
+
+                const tempoResposta =
+                    performance.now() - inicioRequisicao;
+
+                if (tempoResposta > 3000) {
+                    await registrarLog(
+                        "Atraso",
+                        `Usuário ${idUsuario} atualizou seu perfil, mas a resposta demorou ${Math.round(tempoResposta)}ms.`,
+                        "Atenção"
+                    );
                 }
-            }).catch(function (erro) {
+
+                if (!resposta.ok) {
+                    throw new Error("Erro ao atualizar o perfil.");
+                }
+
+                await registrarLog(
+                    "Sistema",
+                    `Usuário ${idUsuario} atualizou seu perfil com sucesso.`,
+                    "Informação"
+                );
+
+                alert("Perfil atualizado com sucesso!");
+                window.location.reload();
+
+            } catch (erro) {
                 console.error("Erro:", erro);
-            });
+
+                await registrarLog(
+                    "Falha",
+                    `Usuário ${idUsuario} tentou atualizar seu perfil, mas a operação falhou.`,
+                    "Crítico"
+                );
+
+                if (erro.message !== "Erro ao atualizar o perfil.") {
+                    await registrarLog(
+                        "Integração",
+                        `Usuário ${idUsuario} não conseguiu atualizar seu perfil por falha na comunicação com o servidor.`,
+                        "Crítico"
+                    );
+                }
+
+                alert("Houve um erro ao tentar atualizar o perfil!");
+            }
         }
 
-        function excluirPerfil() {
+        async function excluirPerfil() {
             const idUsuario = sessionStorage.ID_USUARIO || 2;
 
             if (confirm("Tem certeza de que deseja excluir a sua conta?")) {
-                fetch(`/funcionario/deletar/${idUsuario}`, {
-                    method: "DELETE",
-                    headers: {
-                        "Content-Type": "application/json"
+                const inicioRequisicao = performance.now();
+
+                try {
+                    const resposta = await fetch(`/funcionario/deletar/${idUsuario}`, {
+                        method: "DELETE",
+                        headers: {
+                            "Content-Type": "application/json"
+                        }
+                    });
+
+                    const tempoResposta =
+                        performance.now() - inicioRequisicao;
+
+                    if (tempoResposta > 3000) {
+                        await registrarLog(
+                            "Atraso",
+                            `Usuário ${idUsuario} solicitou a exclusão da conta, mas a resposta demorou ${Math.round(tempoResposta)}ms.`,
+                            "Atenção"
+                        );
                     }
-                }).then(function (resposta) {
-                    if (resposta.ok) {
-                        alert("Conta excluída com sucesso!");
-                        sessionStorage.clear();
-                        window.location.href = "../index.html";
-                    } else {
-                        alert("Houve um erro ao tentar excluir a conta!");
+
+                    if (!resposta.ok) {
+                        throw new Error("Erro ao excluir a conta.");
                     }
-                }).catch(function (erro) {
+
+                    await registrarLog(
+                        "Sistema",
+                        `Usuário ${idUsuario} excluiu sua conta com sucesso.`,
+                        "Informação"
+                    );
+
+                    alert("Conta excluída com sucesso!");
+                    sessionStorage.clear();
+                    window.location.href = "../index.html";
+
+                } catch (erro) {
                     console.error("Erro:", erro);
-                });
+
+                    await registrarLog(
+                        "Falha",
+                        `Usuário ${idUsuario} tentou excluir sua conta, mas a operação falhou.`,
+                        "Crítico"
+                    );
+
+                    if (erro.message !== "Erro ao excluir a conta.") {
+                        await registrarLog(
+                            "Integração",
+                            `Usuário ${idUsuario} não conseguiu excluir sua conta por falha na comunicação com o servidor.`,
+                            "Crítico"
+                        );
+                    }
+
+                    alert("Houve um erro ao tentar excluir a conta!");
+                }
             }
         }
     </script>

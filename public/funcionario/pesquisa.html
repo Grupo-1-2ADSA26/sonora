@@ -223,6 +223,25 @@
         let temporizadorPesquisa = null;
         let ultimaPesquisa = 0;
 
+        async function registrarLog(tipo, mensagem, status) {
+            try {
+                await fetch("/suporte/registrar", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        tipo: tipo,
+                        mensagem: mensagem,
+                        status: status
+                    })
+                });
+            } catch (erro) {
+                console.error("Erro ao registrar log:", erro);
+            }
+        }
+
+
         window.onload = function() {
             const inputPesquisa = document.getElementById('input-pesquisa');
 
@@ -328,17 +347,35 @@
             }
 
             const pesquisaAtual = ++ultimaPesquisa;
+            const inicioRequisicao = performance.now();
 
             try {
                 const resposta = await fetch(
                     `/artista/pesquisar?nome=${encodeURIComponent(nome)}`
                 );
 
+                const tempoResposta =
+                    performance.now() - inicioRequisicao;
+
                 if (pesquisaAtual !== ultimaPesquisa) return;
                 if (inputPesquisa.value.trim() !== nome) return;
 
+                if (tempoResposta > 3000 && !silenciosa) {
+                    await registrarLog(
+                        "Atraso",
+                        `Usuário ${idUsuario} pesquisou o artista "${nome}", mas a resposta demorou ${Math.round(tempoResposta)}ms.`,
+                        "Atenção"
+                    );
+                }
+
                 if (!resposta.ok) {
                     if (!silenciosa) {
+                        await registrarLog(
+                            "Falha",
+                            `Usuário ${idUsuario} pesquisou o artista "${nome}", mas a pesquisa não foi concluída.`,
+                            "Crítico"
+                        );
+
                         alert(
                             resposta.status === 404
                                 ? 'Artista não encontrado!'
@@ -355,6 +392,12 @@
 
                 if (!dados || !dados.id_artista) {
                     if (!silenciosa) {
+                        await registrarLog(
+                            "Falha",
+                            `Usuário ${idUsuario} pesquisou o artista "${nome}", mas não foram encontrados dados válidos.`,
+                            "Crítico"
+                        );
+
                         alert('Não foram encontrados dados válidos para esse artista.');
                     }
                     return;
@@ -498,10 +541,24 @@
                     danceability
                 );
 
+                if (!silenciosa) {
+                    await registrarLog(
+                        "Sistema",
+                        `Usuário ${idUsuario} pesquisou o artista ${dados.nome || nome} com sucesso.`,
+                        "Informação"
+                    );
+                }
+
             } catch (erro) {
                 console.error('Erro na busca:', erro);
 
                 if (!silenciosa) {
+                    await registrarLog(
+                        "Integração",
+                        `Usuário ${idUsuario} não conseguiu pesquisar o artista "${nome}" por falha na comunicação com o servidor.`,
+                        "Crítico"
+                    );
+
                     alert(
                         'Ocorreu um erro ao pesquisar o artista. Verifique sua conexão e tente novamente.'
                     );
@@ -509,7 +566,7 @@
             }
         }
 
-        function irParaAnalise() {
+        async function irParaAnalise() {
             if (!idArtistaAtual) {
                 alert(
                     'Busque um artista primeiro para visualizar a análise completa!'
@@ -517,16 +574,34 @@
                 return;
             }
 
+            await registrarLog(
+                "Sistema",
+                `Usuário ${idUsuario} abriu a análise do artista ${idArtistaAtual} da empresa ${idEmpresa}.`,
+                "Informação"
+            );
+
             window.location.href =
                 `analise.html?idArtista=${encodeURIComponent(idArtistaAtual)}&idEmpresa=${encodeURIComponent(idEmpresa)}`;
         }
 
         async function carregarEventos() {
             const select = document.getElementById('select-evento');
+            const inicioRequisicao = performance.now();
 
             try {
                 const resposta =
                     await fetch(`/evento/listar/${idEmpresa}`);
+
+                const tempoResposta =
+                    performance.now() - inicioRequisicao;
+
+                if (tempoResposta > 3000) {
+                    await registrarLog(
+                        "Atraso",
+                        `Usuário ${idUsuario} consultou os eventos da empresa ${idEmpresa}, mas a resposta demorou ${Math.round(tempoResposta)}ms.`,
+                        "Atenção"
+                    );
+                }
 
                 if (!resposta.ok && resposta.status !== 204) {
                     throw new Error('Erro ao carregar eventos.');
@@ -562,8 +637,20 @@
 
                 select.disabled = eventos.length === 0;
 
+                await registrarLog(
+                    "Sistema",
+                    `Usuário ${idUsuario} consultou os eventos da empresa ${idEmpresa} com sucesso. ${eventos.length} evento(s) encontrado(s).`,
+                    "Informação"
+                );
+
             } catch (erro) {
                 console.error('Erro ao listar eventos:', erro);
+
+                await registrarLog(
+                    "Integração",
+                    `Usuário ${idUsuario} não conseguiu consultar os eventos da empresa ${idEmpresa} por falha na comunicação com o servidor.`,
+                    "Crítico"
+                );
 
                 select.innerHTML =
                     '<option value="">Erro ao carregar eventos</option>';
@@ -621,6 +708,10 @@
                         `/aprovados/verificar/${idEmpresa}/${idConsultado}`
                     );
 
+                if (!resposta.ok) {
+                    throw new Error("Erro ao verificar sugestão.");
+                }
+
                 const dados =
                     await resposta.json();
 
@@ -633,6 +724,12 @@
                 console.error(
                     'Erro ao verificar artista:',
                     erro
+                );
+
+                await registrarLog(
+                    "Falha",
+                    `Usuário ${idUsuario} não conseguiu verificar se o artista ${idConsultado} já foi sugerido para a empresa ${idEmpresa}.`,
+                    "Crítico"
                 );
             }
 
@@ -651,6 +748,8 @@
 
             if (!idArtistaAtual || !idEvento) return;
 
+            const inicioRequisicao = performance.now();
+
             try {
                 const resposta =
                     await fetch('/aprovados/sugerir', {
@@ -666,6 +765,17 @@
                         })
                     });
 
+                const tempoResposta =
+                    performance.now() - inicioRequisicao;
+
+                if (tempoResposta > 3000) {
+                    await registrarLog(
+                        "Atraso",
+                        `Usuário ${idUsuario} enviou uma sugestão do artista ${idArtistaAtual} para o evento ${idEvento}, mas a resposta demorou ${Math.round(tempoResposta)}ms.`,
+                        "Atenção"
+                    );
+                }
+
                 const dados =
                     await resposta.json().catch(function() {
                         return {};
@@ -679,6 +789,12 @@
                 }
 
                 artistaJaSugerido = true;
+
+                await registrarLog(
+                    "Sistema",
+                    `Usuário ${idUsuario} sugeriu o artista ${idArtistaAtual} para o evento ${idEvento} da empresa ${idEmpresa} com sucesso.`,
+                    "Informação"
+                );
 
                 alert(
                     dados.mensagem ||
@@ -711,6 +827,23 @@
                     'Erro ao sugerir artista:',
                     erro
                 );
+
+                await registrarLog(
+                    "Falha",
+                    `Usuário ${idUsuario} tentou sugerir o artista ${idArtistaAtual} para o evento ${idEvento}, mas a operação falhou.`,
+                    "Crítico"
+                );
+
+                if (
+                    erro.message &&
+                    !erro.message.startsWith("Erro ao sugerir artista")
+                ) {
+                    await registrarLog(
+                        "Integração",
+                        `Usuário ${idUsuario} não conseguiu sugerir o artista ${idArtistaAtual} para o evento ${idEvento} por falha na comunicação com o servidor.`,
+                        "Crítico"
+                    );
+                }
 
                 alert(
                     erro.message ||

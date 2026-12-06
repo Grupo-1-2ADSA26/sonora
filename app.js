@@ -1,7 +1,15 @@
     var ambiente_processo = 'producao';
     // let ambiente_processo = 'desenvolvimento';
 
+    const ambiente_processo = process.env.AMBIENTE_PROCESSO || 'producao';
+
     let caminho_env = ambiente_processo === 'producao' ? '.env' : '.env.dev';
+    
+
+    if (ambiente_processo !== 'producao') {
+        const caminho_env = '.env';
+        require('dotenv').config({ path: caminho_env });
+    }
     // Acima, temos o uso do operador ternário para definir o caminho do arquivo .env
     // A sintaxe do operador ternário é: condição ? valor_se_verdadeiro : valor_se_falso
 
@@ -74,7 +82,7 @@
     app.use("/api/monitoramento", monitoramentoRouter);
 
 
-    app.listen(PORTA_APP, function () {
+    app.listen(PORTA_APP, HOST_APP, function () {
         console.log(`
         ##   ##  ######   #####             ####       ##     ######     ##              ##  ##    ####    ######  
         ##   ##  ##       ##  ##            ## ##     ####      ##      ####             ##  ##     ##         ##  

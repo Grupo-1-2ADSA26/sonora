@@ -99,7 +99,7 @@
 
         <section class="summary">
             <!-- KPI 1: Show mais próximo -->
-            <article class="summary-card">
+            <div class="summary-card">
                 <div class="summary-icon">
                     <i class="fa-solid fa-calendar-days"></i>
                 </div>
@@ -108,10 +108,10 @@
                     <strong id="kpiShowProximo" style="font-size: 16px;">Carregando...</strong>
                     <small id="kpiDataProximo">Próximo evento</small>
                 </div>
-            </article>
+            </div>
 
             <!-- KPI 2: Gênero predominante -->
-            <article class="summary-card">
+            <div class="summary-card">
                 <div class="summary-icon">
                     <i class="fa-solid fa-music"></i>
                 </div>
@@ -120,10 +120,10 @@
                     <strong id="topGenre">Carregando...</strong>
                     <small>Mais frequente entre artistas aprovados</small>
                 </div>
-            </article>
+            </div>
 
             <!-- KPI 3: Artistas pendentes de análise -->
-            <article class="summary-card">
+            <div class="summary-card">
                 <div class="summary-icon">
                     <i class="fa-solid fa-users-clock"></i>
                 </div>
@@ -132,7 +132,7 @@
                     <strong id="kpiArtistasPendentes">—/—</strong>
                     <small>Pendentes / Total</small>
                 </div>
-            </article>
+            </div>
         </section>
 
         <div id="emptyState" class="empty-state" hidden>
@@ -143,7 +143,7 @@
 
         <section class="dashboard-grid">
             <!-- GRÁFICO 1: Artistas por Evento -->
-            <article class="dashboard-card">
+            <div class="dashboard-card">
                 <div class="card-header">
                     <div>
                         <span class="card-label">DISTRIBUIÇÃO</span>
@@ -161,10 +161,10 @@
                     <span class="footer-dot"></span>
                     <span>Empilhado por status</span>
                 </div>
-            </article>
+            </div>
 
             <!-- GRÁFICO 2: Importância do Evento -->
-            <article class="dashboard-card">
+            <div class="dashboard-card">
                 <div class="card-header">
                     <div>
                         <span class="card-label">RELEVÂNCIA</span>
@@ -182,28 +182,28 @@
                     <span class="footer-dot"></span>
                     <span>Volume de engajamento por evento</span>
                 </div>
-            </article>
+            </div>
 
-            <!-- GRÁFICO 3: Aprovações mensais -->
-            <article class="dashboard-card" style="grid-column: span 2;">
+            <!-- GRÁFICO 3: Shows mensais -->
+            <div class="dashboard-card" style="grid-column: span 2;">
                 <div class="card-header">
                     <div>
                         <span class="card-label">ACOMPANHAMENTO</span>
-                        <h2>Aprovações mensais</h2>
-                        <p>Evolução mensal da quantidade de artistas aprovados.</p>
+                        <h2>Shows mensais</h2>
+                        <p>Evolução mensal da quantidade de eventos cadastrados.</p>
                     </div>
                     <div class="card-icon">
-                        <i class="fa-solid fa-chart-line"></i>
+                        <i class="fa-solid fa-calendar-check"></i>
                     </div>
                 </div>
                 <div class="chart-container">
-                    <canvas id="monthlyApprovalsChart"></canvas>
+                    <canvas id="monthlyShowsChart"></canvas>
                 </div>
                 <div class="card-footer">
                     <span class="footer-dot"></span>
-                    <span>Total de artistas aprovados por mês</span>
+                    <span>Total de shows por mês</span>
                 </div>
-            </article>
+            </div>
         </section>
     </main>
 
@@ -212,7 +212,25 @@
 
         let chartArtistasEvento = null;
         let chartImportanciaEvento = null;
-        let chartAprovasMensais = null;
+        let chartShowsMensais = null;
+
+        async function registrarLog(tipo, mensagem, status) {
+            try {
+                await fetch("/suporte/registrar", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        tipo: tipo,
+                        mensagem: mensagem,
+                        status: status
+                    })
+                });
+            } catch (erro) {
+                console.error("Erro ao registrar log:", erro);
+            }
+        }
 
         document.addEventListener("DOMContentLoaded", () => {
             atualizarDashboard();
@@ -247,14 +265,19 @@
             carregarKPIs(queryParams);
             carregarGraficoArtistasPorEvento(queryParams);
             carregarGraficoImportanciaEvento(queryParams);
-            carregarGraficoAprovacoesMensais(queryParams);
+            carregarGraficoShowsMensais(queryParams);
         }
 
         // CARREGAR KPIS COM SUPORTE A FILTROS
         function carregarKPIs(queryString) {
             // Show mais próximo
             fetch(`/dashboardFuncionario/show-proximo/${idEmpresa}?${queryString}`)
-                .then(res => res.json())
+                .then(res => {
+                    if (!res.ok) {
+                        throw new Error("Erro ao carregar o show mais próximo.");
+                    }
+                    return res.json();
+                })
                 .then(dados => {
                     if (dados && dados.length > 0) {
                         document.getElementById("kpiShowProximo").textContent = dados[0].nome_evento;
@@ -263,28 +286,76 @@
                         document.getElementById("kpiShowProximo").textContent = "Nenhum no período";
                         document.getElementById("kpiDataProximo").textContent = "Sem eventos próximos";
                     }
-                }).catch(() => document.getElementById("kpiShowProximo").textContent = "Indisponível");
+
+                    registrarLog(
+                        "Sistema",
+                        `Usuário ${sessionStorage.getItem("ID_USUARIO")} consultou o show mais próximo no painel da empresa ${idEmpresa} com sucesso.`,
+                        "Informação"
+                    );
+                })
+                .catch(() => {
+                    document.getElementById("kpiShowProximo").textContent = "Indisponível";
+
+                    registrarLog(
+                        "Falha",
+                        `Usuário ${sessionStorage.getItem("ID_USUARIO")} não conseguiu consultar o show mais próximo no painel da empresa ${idEmpresa}.`,
+                        "Crítico"
+                    );
+                });
 
             // Gênero predominante
             fetch(`/dashboardFuncionario/genero-predominante/${idEmpresa}?${queryString}`)
-                .then(res => res.json())
+                .then(res => {
+                    if (!res.ok) {
+                        throw new Error("Erro ao carregar o gênero predominante.");
+                    }
+                    return res.json();
+                })
                 .then(dados => {
                     document.getElementById("topGenre").textContent = dados[0]?.genero || "N/A";
-                }).catch(() => document.getElementById("topGenre").textContent = "N/A");
+                })
+                .catch(() => {
+                    document.getElementById("topGenre").textContent = "N/A";
+
+                    registrarLog(
+                        "Falha",
+                        `Usuário ${sessionStorage.getItem("ID_USUARIO")} não conseguiu consultar o gênero predominante no painel da empresa ${idEmpresa}.`,
+                        "Crítico"
+                    );
+                });
 
             // Artistas pendentes
             fetch(`/dashboardFuncionario/artistas-pendentes-total/${idEmpresa}?${queryString}`)
-                .then(res => res.json())
+                .then(res => {
+                    if (!res.ok) {
+                        throw new Error("Erro ao carregar os artistas pendentes.");
+                    }
+                    return res.json();
+                })
                 .then(dados => {
                     const pendentes = dados.pendentes || 0;
                     const total = dados.total || 0;
                     document.getElementById("kpiArtistasPendentes").textContent = `${pendentes}/${total}`;
-                }).catch(() => document.getElementById("kpiArtistasPendentes").textContent = "--/--");
+                })
+                .catch(() => {
+                    document.getElementById("kpiArtistasPendentes").textContent = "--/--";
+
+                    registrarLog(
+                        "Falha",
+                        `Usuário ${sessionStorage.getItem("ID_USUARIO")} não conseguiu consultar os artistas pendentes no painel da empresa ${idEmpresa}.`,
+                        "Crítico"
+                    );
+                });
         }
 
         function carregarGraficoArtistasPorEvento(queryString) {
             fetch(`/dashboardFuncionario/artistas-por-evento/${idEmpresa}?${queryString}`)
-                .then(res => res.json())
+                .then(res => {
+                    if (!res.ok) {
+                        throw new Error("Erro ao carregar artistas por evento.");
+                    }
+                    return res.json();
+                })
                 .then(dados => {
                     const eventos = dados.map(item => item.evento);
                     const aprovados = dados.map(item => item.aprovados);
@@ -312,12 +383,30 @@
                             plugins: { legend: { position: 'bottom' } }
                         }
                     });
+
+                    registrarLog(
+                        "Sistema",
+                        `Usuário ${sessionStorage.getItem("ID_USUARIO")} consultou a distribuição de artistas por evento no painel da empresa ${idEmpresa} com sucesso.`,
+                        "Informação"
+                    );
+                })
+                .catch(() => {
+                    registrarLog(
+                        "Falha",
+                        `Usuário ${sessionStorage.getItem("ID_USUARIO")} não conseguiu consultar a distribuição de artistas por evento no painel da empresa ${idEmpresa}.`,
+                        "Crítico"
+                    );
                 });
         }
 
         function carregarGraficoImportanciaEvento(queryString) {
             fetch(`/dashboardFuncionario/importancia-evento/${idEmpresa}?${queryString}`)
-                .then(res => res.json())
+                .then(res => {
+                    if (!res.ok) {
+                        throw new Error("Erro ao carregar a importância dos eventos.");
+                    }
+                    return res.json();
+                })
                 .then(dados => {
                     const eventos = dados.map(item => item.evento);
                     const importancia = dados.map(item => item.importancia);
@@ -348,25 +437,43 @@
                             }
                         }
                     });
+
+                    registrarLog(
+                        "Sistema",
+                        `Usuário ${sessionStorage.getItem("ID_USUARIO")} consultou a importância dos eventos no painel da empresa ${idEmpresa} com sucesso.`,
+                        "Informação"
+                    );
+                })
+                .catch(() => {
+                    registrarLog(
+                        "Falha",
+                        `Usuário ${sessionStorage.getItem("ID_USUARIO")} não conseguiu consultar a importância dos eventos no painel da empresa ${idEmpresa}.`,
+                        "Crítico"
+                    );
                 });
         }
 
-        function carregarGraficoAprovacoesMensais(queryString) {
-            fetch(`/dashboardFuncionario/aprovacoes-mensais/${idEmpresa}?${queryString}`)
-                .then(res => res.json())
+        function carregarGraficoShowsMensais(queryString) {
+            fetch(`/dashboardFuncionario/shows-mensais/${idEmpresa}?${queryString}`)
+                .then(res => {
+                    if (!res.ok) {
+                        throw new Error("Erro ao carregar os shows mensais.");
+                    }
+                    return res.json();
+                })
                 .then(dados => {
                     const meses = dados.map(item => item.mes);
                     const totais = dados.map(item => item.total);
 
-                    const ctx = document.getElementById("monthlyApprovalsChart").getContext("2d");
-                    if (chartAprovasMensais) chartAprovasMensais.destroy();
+                    const ctx = document.getElementById("monthlyShowsChart").getContext("2d");
+                    if (chartShowsMensais) chartShowsMensais.destroy();
 
-                    chartAprovasMensais = new Chart(ctx, {
+                    chartShowsMensais = new Chart(ctx, {
                         type: 'line',
                         data: {
                             labels: meses.length ? meses : ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun"],
                             datasets: [{
-                                label: "Artistas aprovados",
+                                label: "Shows previstos",
                                 data: totais.length ? totais : [0, 0, 0, 0, 0, 0],
                                 borderColor: "#292929",
                                 backgroundColor: "rgba(41, 41, 41, 0.08)",
@@ -387,6 +494,19 @@
                             }
                         }
                     });
+
+                    registrarLog(
+                        "Sistema",
+                        `Usuário ${sessionStorage.getItem("ID_USUARIO")} consultou a evolução mensal de shows no painel da empresa ${idEmpresa} com sucesso.`,
+                        "Informação"
+                    );
+                })
+                .catch(() => {
+                    registrarLog(
+                        "Falha",
+                        `Usuário ${sessionStorage.getItem("ID_USUARIO")} não conseguiu consultar a evolução mensal de shows no painel da empresa ${idEmpresa}.`,
+                        "Crítico"
+                    );
                 });
         }
     </script>

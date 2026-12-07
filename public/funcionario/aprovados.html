@@ -61,11 +61,29 @@
         REPROVADO: { classe: "situacao-reprovada", icone: "fa-xmark", texto: "Reprovado" }
     };
 
+    async function registrarLog(tipo, mensagem, status) {
+        try {
+            await fetch("/suporte/registrar", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    tipo: tipo,
+                    mensagem: mensagem,
+                    status: status
+                })
+            });
+        } catch (erro) {
+            console.error("Erro ao registrar log:", erro);
+        }
+    }
+
     window.onload = function () {
         carregarArtistasAprovados();
     };
 
-    function carregarArtistasAprovados() {
+    async function carregarArtistasAprovados() {
 
         var idEmpresa = sessionStorage.ID_EMPRESA;
 
@@ -74,27 +92,36 @@
             return;
         }
 
-        fetch(`/aprovados/aprovados/${idEmpresa}`)
-            .then(function (resposta) {
-                if (resposta.ok) {
-                    if (resposta.status == 204) {
-                        document.getElementById("feed-aprovados").innerHTML =
-                            '<p class="mensagem-vazia">Nenhum artista encontrado no momento.</p>';
-                        return;
-                    }
+        try {
+            var resposta = await fetch(`/aprovados/aprovados/${idEmpresa}`);
 
-                    resposta.json().then(function (artistas) {
-                        var feed = document.getElementById("feed-aprovados");
-                        feed.innerHTML = "";
+            if (resposta.ok) {
+                if (resposta.status == 204) {
+                    document.getElementById("feed-aprovados").innerHTML =
+                        '<p class="mensagem-vazia">Nenhum artista encontrado no momento.</p>';
 
-                        artistas.forEach(function (item) {
-                            var situacao = SITUACOES[item.status_aprovacao] || SITUACOES.PENDENTE;
+                    await registrarLog(
+                        "Sistema",
+                        `Usuário ${sessionStorage.getItem("ID_USUARIO")} consultou os artistas em análise da empresa ${idEmpresa}, mas nenhum artista foi encontrado.`,
+                        "Informação"
+                    );
 
-                            var rotuloCriador = item.status_aprovacao === "SUGERIDO"
-                                ? "Sugerido por"
-                                : "Enviado por";
+                    return;
+                }
 
-                            feed.innerHTML += `
+                var artistas = await resposta.json();
+
+                var feed = document.getElementById("feed-aprovados");
+                feed.innerHTML = "";
+
+                artistas.forEach(function (item) {
+                    var situacao = SITUACOES[item.status_aprovacao] || SITUACOES.PENDENTE;
+
+                    var rotuloCriador = item.status_aprovacao === "SUGERIDO"
+                        ? "Sugerido por"
+                        : "Enviado por";
+
+                    feed.innerHTML += `
                                 <article class="approved-card">
                                     <div class="approved-avatar">
                                         <i class="fa-solid fa-microphone"></i>
@@ -139,19 +166,42 @@
                                     </button>
                                 </article>
                             `;
-                        });
-                    });
-                } else {
-                    console.error("Erro ao carregar os dados dos artistas.");
-                }
-            })
-            .catch(function (erro) {
-                console.error("Erro de conexão com o servidor: ", erro);
-            });
+                });
+
+                await registrarLog(
+                    "Sistema",
+                    `Usuário ${sessionStorage.getItem("ID_USUARIO")} consultou os artistas em análise da empresa ${idEmpresa} com sucesso. ${artistas.length} artista(s) encontrado(s).`,
+                    "Informação"
+                );
+            } else {
+                console.error("Erro ao carregar os dados dos artistas.");
+
+                await registrarLog(
+                    "Falha",
+                    `Usuário ${sessionStorage.getItem("ID_USUARIO")} não conseguiu consultar os artistas em análise da empresa ${idEmpresa}.`,
+                    "Crítico"
+                );
+            }
+        } catch (erro) {
+            console.error("Erro de conexão com o servidor: ", erro);
+
+            await registrarLog(
+                "Integração",
+                `Usuário ${sessionStorage.getItem("ID_USUARIO")} não conseguiu consultar os artistas em análise da empresa ${idEmpresa} por falha na comunicação com o servidor.`,
+                "Crítico"
+            );
+        }
     }
 
     function verAnalise(idArtista) {
         var idEmpresa = sessionStorage.ID_EMPRESA || 1;
+
+        registrarLog(
+            "Sistema",
+            `Usuário ${sessionStorage.getItem("ID_USUARIO")} abriu a análise do artista ${idArtista} da empresa ${idEmpresa}.`,
+            "Informação"
+        );
+
         window.location.href = `analise.html?idArtista=${idArtista}&idEmpresa=${idEmpresa}`;
     }
 </script>

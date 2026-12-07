@@ -145,6 +145,50 @@ function buscarLogsRecentes(req, res) {
         .catch(erro => res.status(500).json(erro.sqlMessage));
 }
 
+function buscarPerfil(req, res) {
+    var idUsuario = req.params.idUsuario;
+
+    suporteModel.buscarPerfil(idUsuario)
+        .then(resultado => {
+            if (resultado.length === 0) {
+                return res.status(404).json({
+                    mensagem: "Usuário não encontrado."
+                });
+            }
+
+            res.status(200).json(resultado[0]);
+        })
+        .catch(erro => res.status(500).json(erro.sqlMessage));
+}
+
+function atualizarPerfil(req, res) {
+    var idUsuario = req.params.idUsuario;
+    var { nome, email, senha } = req.body;
+
+    if (!nome || !email) {
+        return res.status(400).json({
+            mensagem: "Nome e e-mail são obrigatórios."
+        });
+    }
+
+    suporteModel.atualizarPerfil(
+        idUsuario,
+        nome,
+        email,
+        senha
+    )
+        .then(resultado => res.status(200).json(resultado))
+        .catch(erro => res.status(500).json(erro.sqlMessage));
+}
+
+function deletarPerfil(req, res) {
+    var idUsuario = req.params.idUsuario;
+
+    suporteModel.deletarPerfil(idUsuario)
+        .then(resultado => res.status(200).json(resultado))
+        .catch(erro => res.status(500).json(erro.sqlMessage));
+}
+
 module.exports = {
     registrarLog,
     listarLogs,
@@ -156,5 +200,8 @@ module.exports = {
     buscarOcorrenciasPorDia,
     buscarOcorrenciasPorTipo,
     buscarLogsCriticos,
-    buscarLogsRecentes
+    buscarLogsRecentes,
+    buscarPerfil,
+    atualizarPerfil,
+    deletarPerfil
 };

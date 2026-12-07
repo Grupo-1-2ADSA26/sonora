@@ -52,13 +52,27 @@
                 </p>
             </div>
 
-            <!-- FILTRO DE GÊNERO DINÂMICO -->
-            <div class="filter-container" style="display: flex; gap: 10px; align-items: center;">
-                <div style="display: flex; flex-direction: column; gap: 4px;">
-                    <label for="filtroGenero" style="font-size: 12px; font-weight: 500; color: #555;">Filtrar por Gênero:</label>
-                    <select id="filtroGenero" style="padding: 8px 12px; border-radius: 6px; border: 1px solid #ccc;" onchange="atualizarDashboard()">
-                        <option value="todos">Todos os Gêneros</option>
-                    </select>
+            <!-- FILTRO DE GÊNERO DINÂMICO MULTI-SELECT -->
+            <div class="filter-container" style="position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 250px;">
+                <label style="font-size: 12px; font-weight: 500; color: #555;">Filtrar por Gêneros:</label>
+                
+                <div id="dropdownGeneros" style="border: 1px solid #ccc; border-radius: 6px; background: #fff; padding: 8px 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center;">
+                    <span id="labelGenerosSelecionados">Todos os Gêneros</span>
+                    <i class="fa-solid fa-chevron-down" style="font-size: 12px; color: #666;"></i>
+                </div>
+
+                <!-- Dropdown com barra de pesquisa e lista de checkboxes -->
+                <div id="painelGeneros" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: #fff; border: 1px solid #ccc; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 1000; margin-top: 4px; padding: 10px;">
+                    <input type="text" id="buscaGeneroInput" placeholder="Pesquisar gênero..." style="width: 100%; padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 8px; box-sizing: border-box;" oninput="filtrarListaGeneros()">
+                    
+                    <div style="display: flex; gap: 10px; margin-bottom: 8px; font-size: 12px;">
+                        <a href="#" onclick="selecionarTodosGeneros(true); return false;" style="color: #242424; text-decoration: underline;">Selecionar Todos</a>
+                        <a href="#" onclick="selecionarTodosGeneros(false); return false;" style="color: #b42318; text-decoration: underline;">Limpar</a>
+                    </div>
+
+                    <div id="listaCheckboxesGeneros" style="max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;">
+                        <!-- Preenchido via JavaScript -->
+                    </div>
                 </div>
             </div>
         </header>
@@ -188,41 +202,113 @@
 
         const idEmpresa = sessionStorage.getItem('ID_EMPRESA');
 
-        document.addEventListener("DOMContentLoaded", () => {
+        document.addEventListener("DOMContentLoaded", async () => {
             if (idEmpresa) {
-                carregarGenerosFiltro();
-                atualizarDashboard();
+                await carregarGenerosFiltro(); // Aguarda carregar os gêneros e só depois atualiza o dashboard
             } else {
                 const tabela = document.getElementById('lista-eventos');
                 tabela.innerHTML = '<tr><td colspan="4">Empresa não identificada.</td></tr>';
             }
         });
 
-        // 1. FUNÇÃO PARA CARREGAR OS GÊNEROS DINAMICAMENTE NO SELECT
+        // Alternar visibilidade do dropdown de gêneros
+        document.getElementById('dropdownGeneros').addEventListener('click', (e) => {
+            const painel = document.getElementById('painelGeneros');
+            painel.style.display = painel.style.display === 'block' ? 'none' : 'block';
+            e.stopPropagation();
+        });
+
+        // Fechar dropdown ao clicar fora
+        window.addEventListener('click', () => {
+            document.getElementById('painelGeneros').style.display = 'none';
+        });
+
+        document.getElementById('painelGeneros').addEventListener('click', (e) => {
+            e.stopPropagation();
+        });
+
         async function carregarGenerosFiltro() {
             try {
                 const resposta = await fetch('/artista/generos');
                 if (!resposta.ok) throw new Error("Erro ao carregar gêneros");
                 const generos = await resposta.json();
 
-                const selectGenero = document.getElementById('filtroGenero');
-                
+                const container = document.getElementById('listaCheckboxesGeneros');
+                container.innerHTML = '';
+
                 generos.forEach(g => {
                     if (g.genero && g.genero.trim() !== "") {
-                        const option = document.createElement('option');
-                        option.value = g.genero;
-                        option.textContent = g.genero;
-                        selectGenero.appendChild(option);
+                        const label = document.createElement('label');
+                        label.style.display = 'flex';
+                        label.style.alignItems = 'center';
+                        label.style.gap = '8px';
+                        label.style.fontSize = '13px';
+                        label.style.cursor = 'pointer';
+                        label.className = 'item-genero-checkbox';
+                        label.setAttribute('data-nome', g.genero.toLowerCase());
+
+                        const checkbox = document.createElement('input');
+                        checkbox.type = 'checkbox';
+                        checkbox.value = g.genero;
+                        checkbox.checked = true; // Todos selecionados por padrão ao entrar
+                        checkbox.onchange = () => {
+                            atualizarTextoLabelGeneros();
+                            atualizarDashboard();
+                        };
+
+                        label.appendChild(checkbox);
+                        label.appendChild(document.createTextNode(g.genero));
+                        container.appendChild(label);
                     }
                 });
+                
+                atualizarTextoLabelGeneros();
+                atualizarDashboard(); // Executa o dashboard automaticamente após os gêneros estarem prontos
             } catch (erro) {
                 console.error("Erro ao buscar lista de gêneros:", erro);
             }
         }
 
+        function filtrarListaGeneros() {
+            const termo = document.getElementById('buscaGeneroInput').value.toLowerCase();
+            const itens = document.querySelectorAll('.item-genero-checkbox');
+            itens.forEach(item => {
+                const nome = item.getAttribute('data-nome');
+                item.style.display = nome.includes(termo) ? 'flex' : 'none';
+            });
+        }
+
+        function selecionarTodosGeneros(selecionar) {
+            const checkboxes = document.querySelectorAll('#listaCheckboxesGeneros input[type="checkbox"]');
+            checkboxes.forEach(cb => cb.checked = selecionar);
+            atualizarTextoLabelGeneros();
+            atualizarDashboard();
+        }
+
+        function atualizarTextoLabelGeneros() {
+            const checkboxes = document.querySelectorAll('#listaCheckboxesGeneros input[type="checkbox"]');
+            const selecionados = Array.from(checkboxes).filter(cb => cb.checked);
+            const labelEl = document.getElementById('labelGenerosSelecionados');
+
+            if (selecionados.length === 0) {
+                labelEl.textContent = 'Nenhum gênero selecionado';
+            } else if (selecionados.length === checkboxes.length) {
+                labelEl.textContent = 'Todos os Gêneros';
+            } else {
+                labelEl.textContent = `${selecionados.length} gênero(s) selecionado(s)`;
+            }
+        }
+
         function atualizarDashboard() {
-            const generoSelecionado = document.getElementById('filtroGenero').value;
-            const queryString = `genero=${encodeURIComponent(generoSelecionado)}`;
+            const checkboxes = document.querySelectorAll('#listaCheckboxesGeneros input[type="checkbox"]');
+            const selecionados = Array.from(checkboxes).filter(cb => cb.checked).map(cb => cb.value);
+
+            let queryString = '';
+            if (selecionados.length > 0 && selecionados.length < checkboxes.length) {
+                queryString = selecionados.map(g => `genero=${encodeURIComponent(g)}`).join('&');
+            } else if (selecionados.length === 0) {
+                queryString = 'genero=NENHUM';
+            }
 
             listarEventos(queryString);
             carregarKpis(queryString);

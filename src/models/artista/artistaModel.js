@@ -1,5 +1,31 @@
 var database = require("../../database/config");
 
+
+function montarFiltroGenero(generoParam) {
+    if (!generoParam || generoParam === "todos") {
+        return { sql: "", parametros: [] };
+    }
+    
+    let generos = Array.isArray(generoParam) ? generoParam : [generoParam];
+    
+    if (generos.includes("NENHUM")) {
+        return { sql: "WHERE 1 = 0", parametros: [] };
+    }
+
+    let condicoes = [];
+    let parametros = [];
+
+    generos.forEach(g => {
+        condicoes.push("a.genero LIKE ?");
+        parametros.push(`%${g}%`);
+    });
+
+    return {
+        sql: `WHERE (${condicoes.join(" OR ")})`,
+        parametros: parametros
+    };
+}
+
 function buscarPorNome(nome) {
     var instrucaoSql = `
         SELECT id_artista, nome, genero
@@ -81,13 +107,7 @@ function buscarTop3Faixas(idArtista) {
 }
 
 function buscarKpiEngajamento(genero) {
-    let filtroSql = "";
-    let parametros = [];
-
-    if (genero && genero !== "todos") {
-        filtroSql = "WHERE a.genero = ?";
-        parametros.push(genero);
-    }
+    let filtro = montarFiltroGenero(genero);
 
     var instrucaoSql = `
         SELECT 
@@ -100,22 +120,17 @@ function buscarKpiEngajamento(genero) {
         FROM artista a
         LEFT JOIN musica m ON m.id_artista = a.id_artista
         LEFT JOIN metrica_streaming ms ON ms.id_musica = m.id_musica
-        ${filtroSql}
+        ${filtro.sql}
         GROUP BY a.id_artista, a.nome
         ORDER BY engajamento DESC
         LIMIT 1;
     `;
-    return database.executar(instrucaoSql, parametros);
+    return database.executar(instrucaoSql, filtro.parametros);
 }
 
 function buscarKpiGeneroDestaque(genero) {
-    let filtroSql = "WHERE a.genero IS NOT NULL AND a.genero != ''";
-    let parametros = [];
-
-    if (genero && genero !== "todos") {
-        filtroSql += " AND a.genero = ?";
-        parametros.push(genero);
-    }
+    let filtro = montarFiltroGenero(genero);
+    let whereClause = filtro.sql ? `${filtro.sql} AND a.genero IS NOT NULL AND a.genero != ''` : "WHERE a.genero IS NOT NULL AND a.genero != ''";
 
     var instrucaoSql = `
         SELECT 
@@ -124,22 +139,16 @@ function buscarKpiGeneroDestaque(genero) {
         FROM artista a
         LEFT JOIN musica m ON m.id_artista = a.id_artista
         LEFT JOIN metrica_streaming ms ON ms.id_musica = m.id_musica
-        ${filtroSql}
+        ${whereClause}
         GROUP BY a.genero
         ORDER BY total_streams DESC
         LIMIT 1;
     `;
-    return database.executar(instrucaoSql, parametros);
+    return database.executar(instrucaoSql, filtro.parametros);
 }
 
 function buscarKpiMaiorStreams(genero) {
-    let filtroSql = "";
-    let parametros = [];
-
-    if (genero && genero !== "todos") {
-        filtroSql = "WHERE a.genero = ?";
-        parametros.push(genero);
-    }
+    let filtro = montarFiltroGenero(genero);
 
     var instrucaoSql = `
         SELECT 
@@ -148,22 +157,16 @@ function buscarKpiMaiorStreams(genero) {
         FROM artista a
         LEFT JOIN musica m ON m.id_artista = a.id_artista
         LEFT JOIN metrica_streaming ms ON ms.id_musica = m.id_musica
-        ${filtroSql}
+        ${filtro.sql}
         GROUP BY a.id_artista, a.nome
         ORDER BY streams DESC
         LIMIT 1;
     `;
-    return database.executar(instrucaoSql, parametros);
+    return database.executar(instrucaoSql, filtro.parametros);
 }
 
 function listarArtistasMaisOuvidos(genero) {
-    let filtroSql = "";
-    let parametros = [];
-
-    if (genero && genero !== "todos") {
-        filtroSql = "WHERE a.genero = ?";
-        parametros.push(genero);
-    }
+    let filtro = montarFiltroGenero(genero);
 
     var instrucaoSql = `
         SELECT 
@@ -172,22 +175,16 @@ function listarArtistasMaisOuvidos(genero) {
         FROM artista a
         LEFT JOIN musica m ON m.id_artista = a.id_artista
         LEFT JOIN metrica_streaming ms ON ms.id_musica = m.id_musica
-        ${filtroSql}
+        ${filtro.sql}
         GROUP BY a.id_artista, a.nome
         ORDER BY streams DESC
         LIMIT 5;
     `;
-    return database.executar(instrucaoSql, parametros);
+    return database.executar(instrucaoSql, filtro.parametros);
 }
 
 function listarMusicasMaisOuvidas(genero) {
-    let filtroSql = "";
-    let parametros = [];
-
-    if (genero && genero !== "todos") {
-        filtroSql = "WHERE a.genero = ?";
-        parametros.push(genero);
-    }
+    let filtro = montarFiltroGenero(genero);
 
     var instrucaoSql = `
         SELECT 
@@ -196,22 +193,16 @@ function listarMusicasMaisOuvidas(genero) {
         FROM musica m
         LEFT JOIN artista a ON m.id_artista = a.id_artista
         LEFT JOIN metrica_streaming ms ON ms.id_musica = m.id_musica
-        ${filtroSql}
+        ${filtro.sql}
         GROUP BY m.id_musica, m.titulo
         ORDER BY streams DESC
         LIMIT 5;
     `;
-    return database.executar(instrucaoSql, parametros);
+    return database.executar(instrucaoSql, filtro.parametros);
 }
 
 function listarArtistasEngajamento(genero) {
-    let filtroSql = "";
-    let parametros = [];
-
-    if (genero && genero !== "todos") {
-        filtroSql = "WHERE a.genero = ?";
-        parametros.push(genero);
-    }
+    let filtro = montarFiltroGenero(genero);
 
     var instrucaoSql = `
         SELECT 
@@ -224,22 +215,39 @@ function listarArtistasEngajamento(genero) {
         FROM artista a
         LEFT JOIN musica m ON m.id_artista = a.id_artista
         LEFT JOIN metrica_streaming ms ON ms.id_musica = m.id_musica
-        ${filtroSql}
+        ${filtro.sql}
         GROUP BY a.id_artista, a.nome
         ORDER BY engajamento DESC
         LIMIT 5;
     `;
-    return database.executar(instrucaoSql, parametros);
+    return database.executar(instrucaoSql, filtro.parametros);
 }
 
-function listarGeneros() {
+
+async function listarGeneros() {
     var instrucaoSql = `
         SELECT DISTINCT genero 
         FROM artista 
-        WHERE genero IS NOT NULL AND genero != ''
-        ORDER BY genero ASC;
+        WHERE genero IS NOT NULL AND genero != '';
     `;
-    return database.executar(instrucaoSql);
+    const resultado = await database.executar(instrucaoSql);
+    
+    let generosUnicosSet = new Set();
+    
+    resultado.forEach(row => {
+        if (row.genero) {
+   
+            row.genero.split(',').forEach(g => {
+                let generoLimpo = g.trim();
+                if (generoLimpo !== "") {
+                    generosUnicosSet.add(generoLimpo);
+                }
+            });
+        }
+    });
+
+    let generosOrdenados = Array.from(generosUnicosSet).sort().map(g => ({ genero: g }));
+    return generosOrdenados;
 }
 
 module.exports = {

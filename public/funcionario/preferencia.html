@@ -144,33 +144,72 @@
             localStorage.getItem("id_empresa") ||
             1;
 
+        const idUsuario =
+            sessionStorage.getItem("ID_USUARIO");
+
         let generosPreferidos = [];
         let todosArtistasRecomendados = [];
         let generoSelecionado = "todos";
 
+        async function registrarLog(tipo, mensagem, status) {
+            try {
+                await fetch("/suporte/registrar", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        tipo: tipo,
+                        mensagem: mensagem,
+                        status: status
+                    })
+                });
+            } catch (erro) {
+                console.error("Erro ao registrar log:", erro);
+            }
+        }
+
         document.addEventListener("DOMContentLoaded", () => {
-            sincronizarTempoReal();
+            sincronizarTempoReal(true);
 
             // Atualização em tempo real a cada 15 segundos
             setInterval(() => {
-                sincronizarTempoReal();
+                sincronizarTempoReal(false);
             }, 15000);
         });
 
-        async function sincronizarTempoReal() {
+        async function sincronizarTempoReal(registrarLogOperacao = false) {
+            const inicioRequisicao = performance.now();
+
             try {
                 const [respGeneros, respArtistas] = await Promise.all([
                     fetch(`/preferencia/${idEmpresa}`),
                     fetch(`/preferencia/artistas/${idEmpresa}`)
                 ]);
 
+                const tempoResposta =
+                    performance.now() - inicioRequisicao;
+
+                if (tempoResposta > 3000 && registrarLogOperacao) {
+                    await registrarLog(
+                        "Atraso",
+                        `Usuário ${idUsuario} consultou as preferências da empresa ${idEmpresa}, mas a resposta demorou ${Math.round(tempoResposta)}ms.`,
+                        "Atenção"
+                    );
+                }
+
                 if (!respGeneros.ok || !respArtistas.ok) {
                     throw new Error("Erro ao sincronizar dados");
                 }
 
                 const listaCompletaGeneros = await respGeneros.json();
-                generosPreferidos = listaCompletaGeneros.filter(g => Number(g.selecionado) === 1);
-                todosArtistasRecomendados = await respArtistas.json();
+                generosPreferidos =
+                    listaCompletaGeneros.filter(
+                        g => Number(g.selecionado) === 1
+                    );
+
+                todosArtistasRecomendados =
+                    await respArtistas.json();
 
                 atualizarSelectGeneros();
                 renderizarChipsGeneros();
@@ -180,8 +219,30 @@
                 document.getElementById("ultimaAtualizacao").textContent =
                     `Última verificação às ${agora.toLocaleTimeString("pt-BR")}`;
 
+                if (registrarLogOperacao) {
+                    await registrarLog(
+                        "Sistema",
+                        `Usuário ${idUsuario} consultou as preferências da empresa ${idEmpresa} com sucesso. ${generosPreferidos.length} gênero(s) e ${todosArtistasRecomendados.length} artista(s) encontrado(s).`,
+                        "Informação"
+                    );
+                }
+
             } catch (erro) {
                 console.error("Erro na sincronização:", erro);
+
+                if (registrarLogOperacao) {
+                    await registrarLog(
+                        "Falha",
+                        `Usuário ${idUsuario} não conseguiu consultar as preferências da empresa ${idEmpresa}.`,
+                        "Crítico"
+                    );
+
+                    await registrarLog(
+                        "Integração",
+                        `Usuário ${idUsuario} não conseguiu consultar as preferências da empresa ${idEmpresa} por falha na comunicação com o servidor.`,
+                        "Crítico"
+                    );
+                }
             }
         }
 
@@ -189,7 +250,8 @@
             const select = document.getElementById("selectGeneroEmpresa");
             const valorAnterior = generoSelecionado;
 
-            select.innerHTML = `<option value="todos">Todos os gêneros preferidos (${generosPreferidos.length})</option>`;
+            select.innerHTML =
+                `<option value="todos">Todos os gêneros preferidos (${generosPreferidos.length})</option>`;
 
             generosPreferidos.forEach(genero => {
                 const option = document.createElement("option");
@@ -199,27 +261,46 @@
             });
 
             // Mantém a seleção anterior se o gênero ainda estiver ativo na empresa
-            const aindaExiste = generosPreferidos.some(g => g.nome === valorAnterior);
-            generoSelecionado = aindaExiste ? valorAnterior : "todos";
+            const aindaExiste =
+                generosPreferidos.some(
+                    g => g.nome === valorAnterior
+                );
+
+            generoSelecionado =
+                aindaExiste
+                    ? valorAnterior
+                    : "todos";
+
             select.value = generoSelecionado;
         }
 
         function filtrarPorSelect() {
-            generoSelecionado = document.getElementById("selectGeneroEmpresa").value;
+            generoSelecionado =
+                document.getElementById("selectGeneroEmpresa").value;
+
             renderizarChipsGeneros();
             aplicarFiltroEAtualizarTela();
         }
 
         function selecionarPeloChip(nomeGenero) {
-            generoSelecionado = (generoSelecionado === nomeGenero) ? "todos" : nomeGenero;
-            document.getElementById("selectGeneroEmpresa").value = generoSelecionado;
+            generoSelecionado =
+                (generoSelecionado === nomeGenero)
+                    ? "todos"
+                    : nomeGenero;
+
+            document.getElementById("selectGeneroEmpresa").value =
+                generoSelecionado;
+
             renderizarChipsGeneros();
             aplicarFiltroEAtualizarTela();
         }
 
         function renderizarChipsGeneros() {
-            const container = document.getElementById("containerGenerosEmpresa");
-            document.getElementById("kpiTotalGeneros").textContent = generosPreferidos.length;
+            const container =
+                document.getElementById("containerGenerosEmpresa");
+
+            document.getElementById("kpiTotalGeneros").textContent =
+                generosPreferidos.length;
 
             if (generosPreferidos.length === 0) {
                 container.innerHTML = `
@@ -227,40 +308,59 @@
                         A empresa ainda não definiu nenhum gênero musical como preferência.
                     </p>
                 `;
+
                 return;
             }
 
             container.innerHTML = "";
 
             generosPreferidos.forEach(genero => {
-                const chip = document.createElement("button");
+                const chip =
+                    document.createElement("button");
+
                 chip.type = "button";
-                chip.className = `chip-genero ${generoSelecionado === genero.nome ? "ativo" : ""}`;
-                chip.innerHTML = `<i class="fa-solid fa-music"></i> ${genero.nome}`;
-                chip.onclick = () => selecionarPeloChip(genero.nome);
+                chip.className =
+                    `chip-genero ${generoSelecionado === genero.nome ? "ativo" : ""}`;
+
+                chip.innerHTML =
+                    `<i class="fa-solid fa-music"></i> ${genero.nome}`;
+
+                chip.onclick =
+                    () => selecionarPeloChip(genero.nome);
+
                 container.appendChild(chip);
             });
         }
 
         function aplicarFiltroEAtualizarTela() {
             document.getElementById("kpiFiltroAtual").textContent =
-                generoSelecionado === "todos" ? "Todos" : generoSelecionado;
+                generoSelecionado === "todos"
+                    ? "Todos"
+                    : generoSelecionado;
 
-            let artistasFiltrados = todosArtistasRecomendados;
+            let artistasFiltrados =
+                todosArtistasRecomendados;
 
             if (generoSelecionado !== "todos") {
-                const termo = generoSelecionado.toLowerCase();
-                artistasFiltrados = todosArtistasRecomendados.filter(artista =>
-                    artista.genero && artista.genero.toLowerCase().includes(termo)
-                );
+                const termo =
+                    generoSelecionado.toLowerCase();
+
+                artistasFiltrados =
+                    todosArtistasRecomendados.filter(artista =>
+                        artista.genero &&
+                        artista.genero.toLowerCase().includes(termo)
+                    );
             }
 
-            document.getElementById("kpiArtistasCompativeis").textContent = artistasFiltrados.length;
+            document.getElementById("kpiArtistasCompativeis").textContent =
+                artistasFiltrados.length;
+
             renderizarArtistas(artistasFiltrados);
         }
 
         function renderizarArtistas(lista) {
-            const container = document.getElementById("containerArtistasRecomendados");
+            const container =
+                document.getElementById("containerArtistasRecomendados");
 
             if (!lista || lista.length === 0) {
                 container.innerHTML = `
@@ -268,6 +368,7 @@
                         Nenhum artista encontrado no catálogo para o filtro selecionado.
                     </p>
                 `;
+
                 return;
             }
 
@@ -289,8 +390,8 @@
                         <span class="status-badge">${artista.genero_status || "PENDENTE"}</span>
                         ${artista.url_artista
                             ? `<a href="${artista.url_artista}" target="_blank" class="link-artista">
-                                   Perfil <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                               </a>`
+                                Perfil <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                            </a>`
                             : `<span>Sem link</span>`
                         }
                     </div>

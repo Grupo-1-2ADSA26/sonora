@@ -9,7 +9,7 @@ const transporter = nodemailer.createTransport({
 });
 
 async function enviarCodigoAtivacao(emailDestino, codigo) {
-    const linkAtivacao = "http://18.241.141.79:8080/ativacao.html";
+    const linkAtivacao = "http://sonora-musica.duckdns.org:8080/ativacao.html";
 
     return transporter.sendMail({
         from: `"Sonora" <${process.env.EMAIL_USER}>`,
